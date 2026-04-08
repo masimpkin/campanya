@@ -1,0 +1,23 @@
+*.js
+!jest.config.js
+*.d.ts
+node_modules
+
+# CDK asset staging directory
+.cdk.staging
+cdk.out
+
+id_rsa*
+*doit*
+*.ghl
+tmp_dir/
+
+.*.swp
+build/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+.DS_Store
+.vscode/
