@@ -284,6 +284,53 @@ def getCbData(fileList, fbData):
 #           'spend': str(spend) if spend > 0 else ''
 #         }
 
+_ATTRIBUTE_DIMS = (
+    ('copys', 'copy'),
+    ('creatives', 'creative'),
+    ('headers', 'header'),
+    ('landers', 'lander'),
+)
+
+
+def _bucket_metrics_from_item(item):
+  return {
+      'uniqClicks': int(item['uniqClicks']),
+      'uniqHops': int(item['uniqHops']),
+      'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
+      'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
+      'spend': float(item['spend']) if item['spend'] != '' else float(0),
+      'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
+  }
+
+
+def _rollup_top_level(node, item):
+  node['uniqClicks'] += int(item['uniqClicks'])
+  node['uniqHops'] += int(item['uniqHops'])
+  node['spend'] += float(item['spend'])
+  if item['netEarn'] != '':
+    node['netEarn'] += float(item['netEarn'])
+  if item['uniqOrdImp'] != '':
+    node['uniqOrdImp'] += int(item['uniqOrdImp'])
+  if item['initSales'] != '':
+    node['initSales'] += int(item['initSales'])
+
+
+def _merge_item_into_bucket(buckets, key, item):
+  if key not in buckets:
+    buckets[key] = _bucket_metrics_from_item(item)
+    return
+  b = buckets[key]
+  b['uniqClicks'] += int(item['uniqClicks'])
+  b['uniqHops'] += int(item['uniqHops'])
+  b['spend'] += float(item['spend'])
+  if item['netEarn'] != '':
+    b['netEarn'] += float(item['netEarn'])
+  if item['uniqOrdImp'] != '':
+    b['uniqOrdImp'] += int(item['uniqOrdImp'])
+  if item['initSales'] != '':
+    b['initSales'] += int(item['initSales'])
+
+
 def getAttributes(cbData):
 
   attributes = {}
@@ -301,244 +348,35 @@ def getAttributes(cbData):
       }
 
   for item in cbData:
-    
-    attributes['all']['uniqClicks'] += int(item['uniqClicks'])
-    attributes['all']['uniqHops'] += int(item['uniqHops'])
-    attributes['all']['spend'] += float(item['spend'])
-    if item['netEarn'] != '':
-      attributes['all']['netEarn'] += float(item['netEarn'])
-    if item['uniqOrdImp'] != '':
-      attributes['all']['uniqOrdImp'] += int(item['uniqOrdImp'])
-    if item['initSales'] != '':
-      attributes['all']['initSales'] += int(item['initSales'])
+    _rollup_top_level(attributes['all'], item)
+    for dim, item_key in _ATTRIBUTE_DIMS:
+      _merge_item_into_bucket(attributes['all'][dim], item[item_key], item)
 
-    if not item['copy'] in attributes['all']['copys']:
-      attributes['all']['copys'][item['copy']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0)
-        }
+    ad = item['adAcct']
+    if ad not in attributes:
+      node = {**_bucket_metrics_from_item(item),
+              'copys': {},
+              'creatives': {},
+              'headers': {},
+              'landers': {}}
+      attributes[ad] = node
+      for dim, item_key in _ATTRIBUTE_DIMS:
+        attributes[ad][dim][item[item_key]] = _bucket_metrics_from_item(item).copy()
     else:
-      attributes['all']['copys'][item['copy']]['uniqClicks'] += int(item['uniqClicks'])
-      attributes['all']['copys'][item['copy']]['uniqHops'] += int(item['uniqHops'])
-      attributes['all']['copys'][item['copy']]['spend'] += float(item['spend'])
-      if item['netEarn'] != '':
-        attributes['all']['copys'][item['copy']]['netEarn'] += float(item['netEarn'])
-      if item['uniqOrdImp'] != '':
-        attributes['all']['copys'][item['copy']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-      if item['initSales'] != '':
-        attributes['all']['copys'][item['copy']]['initSales'] += int(item['initSales'])
-      
-    if not item['creative'] in attributes['all']['creatives']:
-      attributes['all']['creatives'][item['creative']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0)
-        }
-    else:
-      attributes['all']['creatives'][item['creative']]['uniqClicks'] += int(item['uniqClicks'])
-      attributes['all']['creatives'][item['creative']]['uniqHops'] += int(item['uniqHops'])
-      attributes['all']['creatives'][item['creative']]['spend'] += float(item['spend'])
-      if item['netEarn'] != '':
-        attributes['all']['creatives'][item['creative']]['netEarn'] += float(item['netEarn'])
-      if item['uniqOrdImp'] != '':
-        attributes['all']['creatives'][item['creative']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-      if item['initSales'] != '':
-        attributes['all']['creatives'][item['creative']]['initSales'] += int(item['initSales'])
-      
-    if not item['header'] in attributes['all']['headers']:
-      attributes['all']['headers'][item['header']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0)
-        }
-    else:
-      attributes['all']['headers'][item['header']]['uniqClicks'] += int(item['uniqClicks'])
-      attributes['all']['headers'][item['header']]['uniqHops'] += int(item['uniqHops'])
-      attributes['all']['headers'][item['header']]['spend'] += float(item['spend'])
-      if item['netEarn'] != '':
-        attributes['all']['headers'][item['header']]['netEarn'] += float(item['netEarn'])
-      if item['uniqOrdImp'] != '':
-        attributes['all']['headers'][item['header']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-      if item['initSales'] != '':
-        attributes['all']['headers'][item['header']]['initSales'] += int(item['initSales'])
-      
-    if not item['lander'] in attributes['all']['landers']:
-      attributes['all']['landers'][item['lander']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0)
-        }
-    else:
-      attributes['all']['landers'][item['lander']]['uniqClicks'] += int(item['uniqClicks'])
-      attributes['all']['landers'][item['lander']]['uniqHops'] += int(item['uniqHops'])
-      attributes['all']['landers'][item['lander']]['spend'] += float(item['spend'])
-      if item['netEarn'] != '':
-        attributes['all']['landers'][item['lander']]['netEarn'] += float(item['netEarn'])
-      if item['uniqOrdImp'] != '':
-        attributes['all']['landers'][item['lander']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-      if item['initSales'] != '':
-        attributes['all']['landers'][item['lander']]['initSales'] += int(item['initSales'])
-
-    if not item['adAcct'] in attributes.keys():
-      attributes[item['adAcct']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-          'copys': {},
-          'creatives': {},
-          'headers':   {},
-          'landers':   {}
-        }
-      attributes[item['adAcct']]['copys'][item['copy']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-        }
-      attributes[item['adAcct']]['creatives'][item['creative']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-        }
-      attributes[item['adAcct']]['headers'][item['header']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-        }
-      attributes[item['adAcct']]['landers'][item['lander']] = {
-          'uniqClicks': int(item['uniqClicks']),
-          'uniqHops': int(item['uniqHops']),
-          'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-          'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-          'spend': float(item['spend']) if item['spend'] != '' else float(0),
-          'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-        }
-    else:
-      attributes[item['adAcct']]['uniqClicks'] += int(item['uniqClicks'])
-      attributes[item['adAcct']]['uniqHops'] += int(item['uniqHops'])
-      attributes[item['adAcct']]['spend'] += float(item['spend'])
-      if item['netEarn'] != '':
-        attributes[item['adAcct']]['netEarn'] += float(item['netEarn'])
-      if item['uniqOrdImp'] != '':
-        attributes[item['adAcct']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-      if item['initSales'] != '':
-        attributes[item['adAcct']]['initSales'] += int(item['initSales'])
-
-      if not item['copy'] in attributes[item['adAcct']]['copys']:
-        attributes[item['adAcct']]['copys'][item['copy']] = {
-            'uniqClicks': int(item['uniqClicks']),
-            'uniqHops': int(item['uniqHops']),
-            'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-            'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-            'spend': float(item['spend']) if item['spend'] != '' else float(0),
-            'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-          }
-      else:
-        attributes[item['adAcct']]['copys'][item['copy']]['uniqClicks'] += int(item['uniqClicks'])
-        attributes[item['adAcct']]['copys'][item['copy']]['uniqHops'] += int(item['uniqHops'])
-        attributes[item['adAcct']]['copys'][item['copy']]['spend'] += float(item['spend'])
-        if item['netEarn'] != '':
-          attributes[item['adAcct']]['copys'][item['copy']]['netEarn'] += float(item['netEarn'])
-        if item['uniqOrdImp'] != '':
-          attributes[item['adAcct']]['copys'][item['copy']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-        if item['initSales'] != '':
-          attributes[item['adAcct']]['copys'][item['copy']]['initSales'] += int(item['initSales'])
- 
-      if not item['creative'] in attributes[item['adAcct']]['creatives'].keys():
-        attributes[item['adAcct']]['creatives'][item['creative']] = {
-            'uniqClicks': int(item['uniqClicks']),
-            'uniqHops': int(item['uniqHops']),
-            'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-            'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-            'spend': float(item['spend']) if item['spend'] != '' else float(0),
-            'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-          }
-      else:
-        attributes[item['adAcct']]['creatives'][item['creative']]['uniqClicks'] += int(item['uniqClicks'])
-        attributes[item['adAcct']]['creatives'][item['creative']]['uniqHops'] += int(item['uniqHops'])
-        attributes[item['adAcct']]['creatives'][item['creative']]['spend'] += float(item['spend'])
-        if item['netEarn'] != '':
-          attributes[item['adAcct']]['creatives'][item['creative']]['netEarn'] += float(item['netEarn'])
-        if item['uniqOrdImp'] != '':
-          attributes[item['adAcct']]['creatives'][item['creative']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-        if item['initSales'] != '':
-          attributes[item['adAcct']]['creatives'][item['creative']]['initSales'] += int(item['initSales'])
- 
-      if not item['header'] in attributes[item['adAcct']]['headers']:
-        attributes[item['adAcct']]['headers'][item['header']] = {
-            'uniqClicks': int(item['uniqClicks']),
-            'uniqHops': int(item['uniqHops']),
-            'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-            'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-            'spend': float(item['spend']) if item['spend'] != '' else float(0),
-            'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-          }
-      else:
-        attributes[item['adAcct']]['headers'][item['header']]['uniqClicks'] += int(item['uniqClicks'])
-        attributes[item['adAcct']]['headers'][item['header']]['uniqHops'] += int(item['uniqHops'])
-        attributes[item['adAcct']]['headers'][item['header']]['spend'] += float(item['spend'])
-        if item['netEarn'] != '':
-          attributes[item['adAcct']]['headers'][item['header']]['netEarn'] += float(item['netEarn'])
-        if item['uniqOrdImp'] != '':
-          attributes[item['adAcct']]['headers'][item['header']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-        if item['initSales'] != '':
-          attributes[item['adAcct']]['headers'][item['header']]['initSales'] += int(item['initSales'])
- 
-      if not item['lander'] in attributes[item['adAcct']]['landers']:
-        attributes[item['adAcct']]['landers'][item['lander']] = {
-            'uniqClicks': int(item['uniqClicks']),
-            'uniqHops': int(item['uniqHops']),
-            'uniqOrdImp': int(item['uniqOrdImp']) if item['uniqOrdImp'] != '' else 0,
-            'initSales': int(item['initSales']) if item['initSales'] != '' else 0,
-            'spend': float(item['spend']) if item['spend'] != '' else float(0),
-            'netEarn': float(item['netEarn']) if item['netEarn'] != '' else float(0),
-          }
-      else:
-        attributes[item['adAcct']]['landers'][item['lander']]['uniqClicks'] += int(item['uniqClicks'])
-        attributes[item['adAcct']]['landers'][item['lander']]['uniqHops'] += int(item['uniqHops'])
-        attributes[item['adAcct']]['landers'][item['lander']]['spend'] += float(item['spend'])
-        if item['netEarn'] != '':
-          attributes[item['adAcct']]['landers'][item['lander']]['netEarn'] += float(item['netEarn'])
-        if item['uniqOrdImp'] != '':
-          attributes[item['adAcct']]['landers'][item['lander']]['uniqOrdImp'] += int(item['uniqOrdImp'])
-        if item['initSales'] != '':
-          attributes[item['adAcct']]['landers'][item['lander']]['initSales'] += int(item['initSales'])
+      _rollup_top_level(attributes[ad], item)
+      for dim, item_key in _ATTRIBUTE_DIMS:
+        _merge_item_into_bucket(attributes[ad][dim], item[item_key], item)
 
   return attributes
 
-def makeAttribRows(attributes):
 
-  resData = []
-
-  uniqClicks = attributes['all']['uniqClicks']
-  uniqHops = attributes['all']['uniqHops']
-  uniqOrdImp = attributes['all']['uniqOrdImp']
-  initSales = attributes['all']['initSales']
-  spend = attributes['all']['spend']
+def _attrib_row_dict(ad_id, ad_name, ad_acct, copy, creative, header, lander, agg):
+  uniqClicks = agg['uniqClicks']
+  uniqHops = agg['uniqHops']
+  uniqOrdImp = agg['uniqOrdImp']
+  initSales = agg['initSales']
+  spend = agg['spend']
+  netEarn = agg['netEarn']
   clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
   ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
   hopConv = initSales / uniqHops
@@ -547,21 +385,20 @@ def makeAttribRows(attributes):
   hopCost = spend / uniqHops
   ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
   convCost = (spend / initSales) if initSales > 0 else 0
-  netEarn = attributes['all']['netEarn']
   epc = (netEarn / uniqHops) if initSales > 0 else 0
   epo = (netEarn / initSales) if initSales > 0 else 0
   epac = (netEarn / uniqClicks) if initSales > 0 else 0
   roi = ((netEarn - spend) / spend) if initSales > 0 else 0
   roas = (netEarn / spend) if initSales > 0 else 0
-    
-  resData.append({
-      'adId': 'Total',
-      'adName': '',
-      'adAcct': 'all',
-      'copy': '',
-      'creative': '',
-      'header': '',
-      'lander': '',
+
+  return {
+      'adId': ad_id,
+      'adName': ad_name,
+      'adAcct': ad_acct,
+      'copy': copy,
+      'creative': creative,
+      'header': header,
+      'lander': lander,
       'uniqClicks': str(uniqClicks),
       'uniqHops': str(uniqHops),
       'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
@@ -581,472 +418,45 @@ def makeAttribRows(attributes):
       'epc': str(epc) if epc > 0 else '',
       'epo': str(epo) if epo > 0 else '',
       'epac': str(epac) if epac > 0 else '',
-    })
+  }
 
-  copys = list(attributes['all']['copys'].keys())
-  if len(copys) > 1:
-    for copy in copys:
-      uniqClicks = attributes['all']['copys'][copy]['uniqClicks']
-      uniqHops = attributes['all']['copys'][copy]['uniqHops']
-      uniqOrdImp = attributes['all']['copys'][copy]['uniqOrdImp']
-      initSales = attributes['all']['copys'][copy]['initSales']
-      spend = attributes['all']['copys'][copy]['spend']
-      clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-      ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-      hopConv = initSales / uniqHops
-      ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-      clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-      hopCost = spend / uniqHops
-      ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-      convCost = (spend / initSales) if initSales > 0 else 0
-      netEarn = attributes['all']['copys'][copy]['netEarn']
-      epc = (netEarn / uniqHops) if initSales > 0 else 0
-      epo = (netEarn / initSales) if initSales > 0 else 0
-      epac = (netEarn / uniqClicks) if initSales > 0 else 0
-      roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-      roas = (netEarn / spend) if initSales > 0 else 0
 
-      resData.append({
-          'adId': '',
-          'adName': '',
-          'adAcct': 'all',
-          'copy': copy,
-          'creative': '',
-          'header': '',
-          'lander': '',
-          'uniqClicks': str(uniqClicks),
-          'uniqHops': str(uniqHops),
-          'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-          'initSales': str(initSales) if initSales != 0 else '',
-          'clickRate': str(clickRate) if clickRate != 0 else '',
-          'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-          'hopConv': str(hopConv) if hopConv != 0 else '',
-          'ordConv': str(ordConv) if ordConv != 0 else '',
-          'roi': str(roi) if not roi == 0 else '',
-          'roas': str(roas) if not roas == 0 else '',
-          'spend': str(spend) if spend > 0 else '',
-          'clickCost': str(clickCost) if clickCost > 0 else '',
-          'hopCost': str(hopCost) if hopCost > 0 else '',
-          'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-          'convCost': str(convCost) if convCost > 0 else '',
-          'netEarn': str(netEarn) if netEarn > 0 else '',
-          'epc': str(epc) if epc > 0 else '',
-          'epo': str(epo) if epo > 0 else '',
-          'epac': str(epac) if epac > 0 else '',
-        })
+def _append_breakdown_rows(res_data, bucket_dict, ad_acct, label_field, label_values):
+  if len(label_values) <= 1:
+    return
+  for value in label_values:
+    agg = bucket_dict[value]
+    labels = {'copy': '', 'creative': '', 'header': '', 'lander': ''}
+    labels[label_field] = value
+    res_data.append(_attrib_row_dict(
+        '', '', ad_acct,
+        labels['copy'], labels['creative'], labels['header'], labels['lander'],
+        agg))
 
-  creatives = list(attributes['all']['creatives'].keys())
-  if len(creatives) > 1:
-    for creative in creatives:
-      uniqClicks = attributes['all']['creatives'][creative]['uniqClicks']
-      uniqHops = attributes['all']['creatives'][creative]['uniqHops']
-      uniqOrdImp = attributes['all']['creatives'][creative]['uniqOrdImp']
-      initSales = attributes['all']['creatives'][creative]['initSales']
-      spend = attributes['all']['creatives'][creative]['spend']
-      clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-      ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-      hopConv = initSales / uniqHops
-      ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-      clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-      hopCost = spend / uniqHops
-      ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-      convCost = (spend / initSales) if initSales > 0 else 0
-      netEarn = attributes['all']['creatives'][creative]['netEarn']
-      epc = (netEarn / uniqHops) if initSales > 0 else 0
-      epo = (netEarn / initSales) if initSales > 0 else 0
-      epac = (netEarn / uniqClicks) if initSales > 0 else 0
-      roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-      roas = (netEarn / spend) if initSales > 0 else 0
 
-      resData.append({
-          'adId': '',
-          'adName': '',
-          'adAcct': 'all',
-          'creative': creative,
-          'header': '',
-          'lander': '',
-          'uniqClicks': str(uniqClicks),
-          'uniqHops': str(uniqHops),
-          'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-          'initSales': str(initSales) if initSales != 0 else '',
-          'clickRate': str(clickRate) if clickRate != 0 else '',
-          'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-          'hopConv': str(hopConv) if hopConv != 0 else '',
-          'ordConv': str(ordConv) if ordConv != 0 else '',
-          'roi': str(roi) if not roi == 0 else '',
-          'roas': str(roas) if not roas == 0 else '',
-          'spend': str(spend) if spend > 0 else '',
-          'clickCost': str(clickCost) if clickCost > 0 else '',
-          'hopCost': str(hopCost) if hopCost > 0 else '',
-          'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-          'convCost': str(convCost) if convCost > 0 else '',
-          'netEarn': str(netEarn) if netEarn > 0 else '',
-          'epc': str(epc) if epc > 0 else '',
-          'epo': str(epo) if epo > 0 else '',
-          'epac': str(epac) if epac > 0 else '',
-        })
+def makeAttribRows(attributes):
 
-  headers = list(attributes['all']['headers'].keys())
-  if len(headers) > 1:
-    for header in headers:
-      uniqClicks = attributes['all']['headers'][header]['uniqClicks']
-      uniqHops = attributes['all']['headers'][header]['uniqHops']
-      uniqOrdImp = attributes['all']['headers'][header]['uniqOrdImp']
-      initSales = attributes['all']['headers'][header]['initSales']
-      spend = attributes['all']['headers'][header]['spend']
-      clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-      ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-      hopConv = initSales / uniqHops
-      ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-      clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-      hopCost = spend / uniqHops
-      ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-      convCost = (spend / initSales) if initSales > 0 else 0
-      netEarn = attributes['all']['headers'][header]['netEarn']
-      epc = (netEarn / uniqHops) if initSales > 0 else 0
-      epo = (netEarn / initSales) if initSales > 0 else 0
-      epac = (netEarn / uniqClicks) if initSales > 0 else 0
-      roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-      roas = (netEarn / spend) if initSales > 0 else 0
+  resData = []
+  all_node = attributes['all']
+  resData.append(_attrib_row_dict(
+      'Total', '', 'all', '', '', '', '',
+      {k: all_node[k] for k in ('uniqClicks', 'uniqHops', 'uniqOrdImp', 'initSales', 'spend', 'netEarn')}))
 
-      resData.append({
-          'adId': '',
-          'adName': '',
-          'adAcct': 'all',
-          'creative': '',
-          'header': header,
-          'lander': '',
-          'uniqClicks': str(uniqClicks),
-          'uniqHops': str(uniqHops),
-          'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-          'initSales': str(initSales) if initSales != 0 else '',
-          'clickRate': str(clickRate) if clickRate != 0 else '',
-          'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-          'hopConv': str(hopConv) if hopConv != 0 else '',
-          'ordConv': str(ordConv) if ordConv != 0 else '',
-          'roi': str(roi) if not roi == 0 else '',
-          'roas': str(roas) if not roas == 0 else '',
-          'spend': str(spend) if spend > 0 else '',
-          'clickCost': str(clickCost) if clickCost > 0 else '',
-          'hopCost': str(hopCost) if hopCost > 0 else '',
-          'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-          'convCost': str(convCost) if convCost > 0 else '',
-          'netEarn': str(netEarn) if netEarn > 0 else '',
-          'epc': str(epc) if epc > 0 else '',
-          'epo': str(epo) if epo > 0 else '',
-          'epac': str(epac) if epac > 0 else '',
-        })
+  for dim, label_field in _ATTRIBUTE_DIMS:
+    keys = list(all_node[dim].keys())
+    _append_breakdown_rows(resData, all_node[dim], 'all', label_field, keys)
 
-  landers = list(attributes['all']['landers'].keys())
-  if len(landers) > 1:
-    for lander in landers:
-      uniqClicks = attributes['all']['landers'][lander]['uniqClicks']
-      uniqHops = attributes['all']['landers'][lander]['uniqHops']
-      uniqOrdImp = attributes['all']['landers'][lander]['uniqOrdImp']
-      initSales = attributes['all']['landers'][lander]['initSales']
-      spend = attributes['all']['landers'][lander]['spend']
-      clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-      ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-      hopConv = initSales / uniqHops
-      ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-      clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-      hopCost = spend / uniqHops
-      ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-      convCost = (spend / initSales) if initSales > 0 else 0
-      netEarn = attributes['all']['landers'][lander]['netEarn']
-      epc = (netEarn / uniqHops) if initSales > 0 else 0
-      epo = (netEarn / initSales) if initSales > 0 else 0
-      epac = (netEarn / uniqClicks) if initSales > 0 else 0
-      roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-      roas = (netEarn / spend) if initSales > 0 else 0
+  ad_accts = list(attributes.keys())
+  if len(ad_accts[1:]) > 1:
+    for ad_acct in ad_accts[1:]:
+      acct = attributes[ad_acct]
+      resData.append(_attrib_row_dict(
+          'Total', '', ad_acct, '', '', '', '',
+          {k: acct[k] for k in ('uniqClicks', 'uniqHops', 'uniqOrdImp', 'initSales', 'spend', 'netEarn')}))
 
-      resData.append({
-          'adId': '',
-          'adName': '',
-          'adAcct': 'all',
-          'creative': '',
-          'header': '',
-          'lander': lander,
-          'uniqClicks': str(uniqClicks),
-          'uniqHops': str(uniqHops),
-          'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-          'initSales': str(initSales) if initSales != 0 else '',
-          'clickRate': str(clickRate) if clickRate != 0 else '',
-          'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-          'hopConv': str(hopConv) if hopConv != 0 else '',
-          'ordConv': str(ordConv) if ordConv != 0 else '',
-          'roi': str(roi) if not roi == 0 else '',
-          'roas': str(roas) if not roas == 0 else '',
-          'spend': str(spend) if spend > 0 else '',
-          'clickCost': str(clickCost) if clickCost > 0 else '',
-          'hopCost': str(hopCost) if hopCost > 0 else '',
-          'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-          'convCost': str(convCost) if convCost > 0 else '',
-          'netEarn': str(netEarn) if netEarn > 0 else '',
-          'epc': str(epc) if epc > 0 else '',
-          'epo': str(epo) if epo > 0 else '',
-          'epac': str(epac) if epac > 0 else '',
-        })
-
-  adAccts = list(attributes.keys())
-  if len(adAccts[1:]) > 1:
-    for adAcct in adAccts[1:]:
-      uniqClicks = attributes[adAcct]['uniqClicks']
-      uniqHops = attributes[adAcct]['uniqHops']
-      uniqOrdImp = attributes[adAcct]['uniqOrdImp']
-      initSales = attributes[adAcct]['initSales']
-      spend = attributes[adAcct]['spend']
-      clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-      ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-      hopConv = initSales / uniqHops
-      ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-      clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-      hopCost = spend / uniqHops
-      ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-      convCost = (spend / initSales) if initSales > 0 else 0
-      netEarn = attributes[adAcct]['netEarn']
-      epc = (netEarn / uniqHops) if initSales > 0 else 0
-      epo = (netEarn / initSales) if initSales > 0 else 0
-      epac = (netEarn / uniqClicks) if initSales > 0 else 0
-      roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-      roas = (netEarn / spend) if initSales > 0 else 0
-    
-      resData.append({
-          'adId': 'Total',
-          'adName': '',
-          'adAcct': adAcct,
-          'copy': '',
-          'creative': '',
-          'header': '',
-          'lander': '',
-          'uniqClicks': str(uniqClicks),
-          'uniqHops': str(uniqHops),
-          'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-          'initSales': str(initSales) if initSales != 0 else '',
-          'clickRate': str(clickRate) if clickRate != 0 else '',
-          'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-          'hopConv': str(hopConv) if hopConv != 0 else '',
-          'ordConv': str(ordConv) if ordConv != 0 else '',
-          'roi': str(roi) if not roi == 0 else '',
-          'roas': str(roas) if not roas == 0 else '',
-          'spend': str(spend) if spend > 0 else '',
-          'clickCost': str(clickCost) if clickCost > 0 else '',
-          'hopCost': str(hopCost) if hopCost > 0 else '',
-          'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-          'convCost': str(convCost) if convCost > 0 else '',
-          'netEarn': str(netEarn) if netEarn > 0 else '',
-          'epc': str(epc) if epc > 0 else '',
-          'epo': str(epo) if epo > 0 else '',
-          'epac': str(epac) if epac > 0 else '',
-        })
-
-      copys = list(attributes[adAcct]['copys'].keys())
-      if len(copys) > 1:
-        for copy in copys:
-          uniqClicks = attributes[adAcct]['copys'][copy]['uniqClicks']
-          uniqHops = attributes[adAcct]['copys'][copy]['uniqHops']
-          uniqOrdImp = attributes[adAcct]['copys'][copy]['uniqOrdImp']
-          initSales = attributes[adAcct]['copys'][copy]['initSales']
-          spend = attributes[adAcct]['copys'][copy]['spend']
-          clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-          ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-          hopConv = initSales / uniqHops
-          ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-          clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-          hopCost = spend / uniqHops
-          ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-          convCost = (spend / initSales) if initSales > 0 else 0
-          netEarn = attributes[adAcct]['copys'][copy]['netEarn']
-          epc = (netEarn / uniqHops) if initSales > 0 else 0
-          epo = (netEarn / initSales) if initSales > 0 else 0
-          epac = (netEarn / uniqClicks) if initSales > 0 else 0
-          roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-          roas = (netEarn / spend) if initSales > 0 else 0
-    
-          resData.append({
-              'adId': '',
-              'adName': '',
-              'adAcct': adAcct,
-              'copy': copy,
-              'creative': '',
-              'header': '',
-              'lander': '',
-              'uniqClicks': str(uniqClicks),
-              'uniqHops': str(uniqHops),
-              'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-              'initSales': str(initSales) if initSales != 0 else '',
-              'clickRate': str(clickRate) if clickRate != 0 else '',
-              'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-              'hopConv': str(hopConv) if hopConv != 0 else '',
-              'ordConv': str(ordConv) if ordConv != 0 else '',
-              'roi': str(roi) if not roi == 0 else '',
-              'roas': str(roas) if not roas == 0 else '',
-              'spend': str(spend) if spend > 0 else '',
-              'clickCost': str(clickCost) if clickCost > 0 else '',
-              'hopCost': str(hopCost) if hopCost > 0 else '',
-              'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-              'convCost': str(convCost) if convCost > 0 else '',
-              'netEarn': str(netEarn) if netEarn > 0 else '',
-              'epc': str(epc) if epc > 0 else '',
-              'epo': str(epo) if epo > 0 else '',
-              'epac': str(epac) if epac > 0 else '',
-            })
-
-      creatives = list(attributes[adAcct]['creatives'].keys())
-      if len(creatives) > 1:
-        for creative in creatives:
-          uniqClicks = attributes[adAcct]['creatives'][creative]['uniqClicks']
-          uniqHops = attributes[adAcct]['creatives'][creative]['uniqHops']
-          uniqOrdImp = attributes[adAcct]['creatives'][creative]['uniqOrdImp']
-          initSales = attributes[adAcct]['creatives'][creative]['initSales']
-          spend = attributes[adAcct]['creatives'][creative]['spend']
-          clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-          ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-          hopConv = initSales / uniqHops
-          ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-          clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-          hopCost = spend / uniqHops
-          ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-          convCost = (spend / initSales) if initSales > 0 else 0
-          netEarn = attributes[adAcct]['creatives'][creative]['netEarn']
-          epc = (netEarn / uniqHops) if initSales > 0 else 0
-          epo = (netEarn / initSales) if initSales > 0 else 0
-          epac = (netEarn / uniqClicks) if initSales > 0 else 0
-          roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-          roas = (netEarn / spend) if initSales > 0 else 0
-    
-          resData.append({
-              'adId': '',
-              'adName': '',
-              'adAcct': adAcct,
-              'copy': '',
-              'creative': creative,
-              'header': '',
-              'lander': '',
-              'uniqClicks': str(uniqClicks),
-              'uniqHops': str(uniqHops),
-              'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-              'initSales': str(initSales) if initSales != 0 else '',
-              'clickRate': str(clickRate) if clickRate != 0 else '',
-              'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-              'hopConv': str(hopConv) if hopConv != 0 else '',
-              'ordConv': str(ordConv) if ordConv != 0 else '',
-              'roi': str(roi) if not roi == 0 else '',
-              'roas': str(roas) if not roas == 0 else '',
-              'spend': str(spend) if spend > 0 else '',
-              'clickCost': str(clickCost) if clickCost > 0 else '',
-              'hopCost': str(hopCost) if hopCost > 0 else '',
-              'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-              'convCost': str(convCost) if convCost > 0 else '',
-              'netEarn': str(netEarn) if netEarn > 0 else '',
-              'epc': str(epc) if epc > 0 else '',
-              'epo': str(epo) if epo > 0 else '',
-              'epac': str(epac) if epac > 0 else '',
-            })
-
-      headers = list(attributes[adAcct]['headers'].keys())
-      if len(headers) > 1:
-        for header in headers:
-          uniqClicks = attributes[adAcct]['headers'][header]['uniqClicks']
-          uniqHops = attributes[adAcct]['headers'][header]['uniqHops']
-          uniqOrdImp = attributes[adAcct]['headers'][header]['uniqOrdImp']
-          initSales = attributes[adAcct]['headers'][header]['initSales']
-          spend = attributes[adAcct]['headers'][header]['spend']
-          clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-          ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-          hopConv = initSales / uniqHops
-          ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-          clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-          hopCost = spend / uniqHops
-          ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-          convCost = (spend / initSales) if initSales > 0 else 0
-          netEarn = attributes[adAcct]['headers'][header]['netEarn']
-          epc = (netEarn / uniqHops) if initSales > 0 else 0
-          epo = (netEarn / initSales) if initSales > 0 else 0
-          epac = (netEarn / uniqClicks) if initSales > 0 else 0
-          roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-          roas = (netEarn / spend) if initSales > 0 else 0
-    
-          resData.append({
-              'adId': '',
-              'adName': '',
-              'adAcct': adAcct,
-              'copy': '',
-              'creative': '',
-              'header': header,
-              'lander': '',
-              'uniqClicks': str(uniqClicks),
-              'uniqHops': str(uniqHops),
-              'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-              'initSales': str(initSales) if initSales != 0 else '',
-              'clickRate': str(clickRate) if clickRate != 0 else '',
-              'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-              'hopConv': str(hopConv) if hopConv != 0 else '',
-              'ordConv': str(ordConv) if ordConv != 0 else '',
-              'roi': str(roi) if not roi == 0 else '',
-              'roas': str(roas) if not roas == 0 else '',
-              'spend': str(spend) if spend > 0 else '',
-              'clickCost': str(clickCost) if clickCost > 0 else '',
-              'hopCost': str(hopCost) if hopCost > 0 else '',
-              'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-              'convCost': str(convCost) if convCost > 0 else '',
-              'netEarn': str(netEarn) if netEarn > 0 else '',
-              'epc': str(epc) if epc > 0 else '',
-              'epo': str(epo) if epo > 0 else '',
-              'epac': str(epac) if epac > 0 else '',
-            })
-
-      landers = list(attributes[adAcct]['landers'].keys())
-      if len(landers) > 1:
-        for lander in landers:
-          uniqClicks = attributes[adAcct]['landers'][lander]['uniqClicks']
-          uniqHops = attributes[adAcct]['landers'][lander]['uniqHops']
-          uniqOrdImp = attributes[adAcct]['landers'][lander]['uniqOrdImp']
-          initSales = attributes[adAcct]['landers'][lander]['initSales']
-          spend = attributes[adAcct]['landers'][lander]['spend']
-          clickRate = (uniqHops / uniqClicks) if uniqClicks > 0 else 0
-          ordImpRate = (uniqOrdImp / uniqHops) if uniqOrdImp > 0 else 0
-          hopConv = initSales / uniqHops
-          ordConv = (initSales / uniqOrdImp) if uniqOrdImp > 0 else 0
-          clickCost = (spend / uniqClicks) if uniqClicks > 0 else 0
-          hopCost = spend / uniqHops
-          ofiCost = (spend / uniqOrdImp) if uniqOrdImp > 0 else 0
-          convCost = (spend / initSales) if initSales > 0 else 0
-          netEarn = attributes[adAcct]['landers'][lander]['netEarn']
-          epc = (netEarn / uniqHops) if initSales > 0 else 0
-          epo = (netEarn / initSales) if initSales > 0 else 0
-          epac = (netEarn / uniqClicks) if initSales > 0 else 0
-          roi = ((netEarn - spend) / spend) if initSales > 0 else 0
-          roas = (netEarn / spend) if initSales > 0 else 0
-    
-          resData.append({
-              'adId': '',
-              'adName': '',
-              'adAcct': adAcct,
-              'copy': '',
-              'creative': '',
-              'header': '',
-              'lander': lander,
-              'uniqClicks': str(uniqClicks),
-              'uniqHops': str(uniqHops),
-              'uniqOrdImp': str(uniqOrdImp) if uniqOrdImp != 0 else '',
-              'initSales': str(initSales) if initSales != 0 else '',
-              'clickRate': str(clickRate) if clickRate != 0 else '',
-              'ordImpRate': str(ordImpRate) if ordImpRate != 0 else '',
-              'hopConv': str(hopConv) if hopConv != 0 else '',
-              'ordConv': str(ordConv) if ordConv != 0 else '',
-              'roi': str(roi) if not roi == 0 else '',
-              'roas': str(roas) if not roas == 0 else '',
-              'spend': str(spend) if spend > 0 else '',
-              'clickCost': str(clickCost) if clickCost > 0 else '',
-              'hopCost': str(hopCost) if hopCost > 0 else '',
-              'ofiCost': str(ofiCost) if ofiCost > 0 else '',
-              'convCost': str(convCost) if convCost > 0 else '',
-              'netEarn': str(netEarn) if netEarn > 0 else '',
-              'epc': str(epc) if epc > 0 else '',
-              'epo': str(epo) if epo > 0 else '',
-              'epac': str(epac) if epac > 0 else '',
-            })
+      for dim, label_field in _ATTRIBUTE_DIMS:
+        keys = list(acct[dim].keys())
+        _append_breakdown_rows(resData, acct[dim], ad_acct, label_field, keys)
 
   return resData
 
