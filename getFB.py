@@ -11,10 +11,14 @@ from facebook_business.adobjects.adaccountuser import AdAccountUser
 from facebook_business.adobjects.campaign import Campaign as AdCampaign
 from facebook_business.adobjects.adsinsights import AdsInsights
 
-app_id = "1658242481750074"
-app_secret = "REDACTED_CREDENTIAL"
-access_token = "REDACTED_CREDENTIAL"
-adaccount_ids = ["1142174234578496", "931427782315865", "409021982179331"]
+app_id = os.environ["FACEBOOK_APP_ID"]
+app_secret = os.environ["FACEBOOK_APP_SECRET"]
+access_token = os.environ["FACEBOOK_ACCESS_TOKEN"]
+adaccount_ids = [
+    account_id.strip()
+    for account_id in os.environ["FACEBOOK_AD_ACCOUNT_IDS"].split(",")
+    if account_id.strip()
+]
 
 #def getFbData(fileList):
 #

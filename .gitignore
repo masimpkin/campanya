@@ -19,5 +19,13 @@ __pycache__/
 *$py.class
 *.so
 
+.env
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+fileout_*.csv
+cb_*.csv
+
 .DS_Store
 .vscode/

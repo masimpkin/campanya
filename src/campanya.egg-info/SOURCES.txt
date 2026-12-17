@@ -1,0 +1,12 @@
+README.md
+pyproject.toml
+src/campanya/__init__.py
+src/campanya/config.py
+src/campanya/dates.py
+src/campanya.egg-info/PKG-INFO
+src/campanya.egg-info/SOURCES.txt
+src/campanya.egg-info/dependency_links.txt
+src/campanya.egg-info/requires.txt
+src/campanya.egg-info/top_level.txt
+tests/test_config.py
+tests/test_dates.py

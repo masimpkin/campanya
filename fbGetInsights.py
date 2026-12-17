@@ -5,13 +5,12 @@ from facebook_business.adobjects.adaccount import AdAccount
 from facebook_business.adobjects.adaccountuser import AdAccountUser
 from facebook_business.adobjects.campaign import Campaign as AdCampaign
 from facebook_business.adobjects.adsinsights import AdsInsights
+import os
 
-app_id = "1658242481750074"
-app_secret = "REDACTED_CREDENTIAL"
-access_token = "REDACTED_CREDENTIAL"
-access_token = "REDACTED_CREDENTIAL"
-adaccount_id = "1142174234578496"
-adaccount_id = "931427782315865"
+app_id = os.environ["FACEBOOK_APP_ID"]
+app_secret = os.environ["FACEBOOK_APP_SECRET"]
+access_token = os.environ["FACEBOOK_ACCESS_TOKEN"]
+adaccount_id = os.environ["FACEBOOK_AD_ACCOUNT_IDS"].split(",", 1)[0].strip()
 
 FacebookAdsApi.init(app_id, app_secret, access_token)
 

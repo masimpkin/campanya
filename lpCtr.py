@@ -10,15 +10,20 @@ from facebook_business.adobjects.adaccount import AdAccount
 from facebook_business.adobjects.adaccountuser import AdAccountUser
 from facebook_business.adobjects.campaign import Campaign as AdCampaign
 from facebook_business.adobjects.adsinsights import AdsInsights
+import os
 
-app_id = "1658242481750074"
-app_secret = "REDACTED_CREDENTIAL"
-access_token = "REDACTED_CREDENTIAL"
-adaccount_ids = ["1142174234578496", "931427782315865", "409021982179331", "558595413621589"]
+app_id = os.environ["FACEBOOK_APP_ID"]
+app_secret = os.environ["FACEBOOK_APP_SECRET"]
+access_token = os.environ["FACEBOOK_ACCESS_TOKEN"]
+adaccount_ids = [
+    account_id.strip()
+    for account_id in os.environ["FACEBOOK_AD_ACCOUNT_IDS"].split(",")
+    if account_id.strip()
+]
 
 cbBaseUrl = 'https://api.clickbank.com/rest/1.3'
 cbTracking = '/analytics/affiliate/tracking_id'
-cbApiKey = 'REDACTED_CREDENTIAL'
+cbApiKey = os.environ["CLICKBANK_API_KEY"]
 
 def mergeCbFbData(cbData, fbData):
 
@@ -177,7 +182,7 @@ def getFbData(start, end):
     account = AdAccount(f'act_{adaccount_id}')
 
     params = {
-               'time_range': { 'since': startDate, 'until': endDate},
+               'time_range': { 'since': start, 'until': end},
                'level': 'ad',
                'filtering': [{'field': 'ad.effective_status', 'operator': 'IN', 'value': ['ACTIVE']}]
              }
@@ -205,15 +210,15 @@ def parseCbData(data):
 
   for row in data['rows']['row']:
     item = {}
+    dimension = row.get('dimensionValue')
 
-    if len(row['dimensionValue']) == 'Not Set':
-      row['dimensionValue'] = 'fb_120229362732560587'
-      #row['dimensionValue'] = 'fb_120230644538840587'
+    if dimension == 'Not Set':
+      dimension = 'fb_120229362732560587'
 
-    if len(row['dimensionValue']) < 2 and not row['dimensionValue'][0:3] == 'fb_':
+    if not isinstance(dimension, str) or len(dimension) < 3 or not dimension.startswith('fb_'):
       continue
 
-    tid = row['dimensionValue'][3:]
+    tid = dimension[3:]
     item['adId'] = tid
 
     for attribute in row['data']:
@@ -328,7 +333,10 @@ def getDates(start, end):
 
 if __name__ == '__main__':
 
-  account = 'mishamuzh'
+  account = os.environ.get('CLICKBANK_ACCOUNT', '')
+  if not account:
+    print('Missing required environment variable: CLICKBANK_ACCOUNT', file=sys.stderr)
+    sys.exit(1)
 
   filter = [
            '7280587',
